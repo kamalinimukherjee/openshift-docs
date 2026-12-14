@@ -1,0 +1,90 @@
+// Module included in the following assemblies:
+//
+// * release_notes/op-release-notes-1-25.adoc
+
+:_mod-docs-content-type: REFERENCE
+[id="op-release-notes-1-25-0_{context}"]
+= Release notes for {pipelines-title} 1.25
+
+[role="_abstract"]
+Summarizes upstream release note updates in {pipelines-title} `1.25.0` (`SRVKP-15840`), including changes for Triggers (`SRVKP-15841`), {tekton-results} (`SRVKP-15845`), and Pruner (`SRVKP-15849`).
+
+== New features and enhancements
+
+*Triggers*
+
+//SRVKP-15841
+GitLab 19+ signing token validation in the GitLab interceptor::
+With this update, the GitLab interceptor validates GitLab 19+ signing tokens by using an optional `signingSecretRef` (Standard Webhooks Hash-based Message Authentication Code SHA-256) alongside existing `secretRef` token checks. When you set both fields, a valid signature or a valid `X-Gitlab-Token` header succeeds, enabling zero-downtime migration.
++
+link:https://redhat.atlassian.net/browse/SRVKP-15841[SRVKP-15841]
+
+*{tekton-results}*
+
+//SRVKP-15845
+Configurable informer resynchronization interval for the {tekton-results} watcher::
+With this update, you can configure the periodic informer resynchronization interval for the {tekton-results} watcher by using the `--resync_period` flag. The default is 10 hours; set the value to `0` to disable periodic resynchronization and reduce bursts of reconciliation activity in clusters with many `PipelineRun`, `TaskRun`, or `CustomRun` resources.
++
+link:https://redhat.atlassian.net/browse/SRVKP-15845[SRVKP-15845]
+
+== Breaking changes
+
+*Triggers*
+
+//SRVKP-15841
+`EventListener` sink request body size limit::
+With this update, the `EventListener` sink rejects event requests whose body exceeds a configurable byte limit with HTTP `413 Request Entity Too Large` by using the `-el-max-body-size` controller flag (default is `3145728` bytes or 3 MiB; set to `0` to keep unbounded behavior).
++
+link:https://redhat.atlassian.net/browse/SRVKP-15841[SRVKP-15841]
+
+//SRVKP-15841
+Cluster-scoped resources removed from `tekton-triggers-aggregate-edit`::
+With this update, the `tekton-triggers-aggregate-edit` `ClusterRole` (aggregated into the built-in `edit` and `admin` roles) no longer grants write access to cluster-scoped `ClusterInterceptor` and `ClusterTriggerBinding` resources. Read access through `tekton-triggers-aggregate-view` stays the same, and namespace-scoped `RoleBindings` continue to work. Grant a dedicated `ClusterRole` explicitly if you rely on a `ClusterRoleBinding` to `edit` or `admin` to manage cluster-scoped trigger resources.
++
+link:https://redhat.atlassian.net/browse/SRVKP-15841[SRVKP-15841]
+
+== Fixed issues
+
+*{tekton-results}*
+
+//SRVKP-15845
+Bearer tokens not logged on {tekton-results} error paths::
+Before this update, some error paths in the Loki and Splunk logging plugins and the log multiplexing route could log full HTTP requests or headers, potentially exposing bearer tokens in API server logs. With this update, {tekton-results} no longer logs full HTTP requests or request headers on those error paths. As a result, API server logs do not record bearer tokens.
++
+link:https://redhat.atlassian.net/browse/SRVKP-15845[SRVKP-15845]
+
+//SRVKP-15845
+Database query errors propagated instead of returning empty results::
+Before this update, the {tekton-results} lister did not check errors returned when executing a database query, so a database failure could appear as a successful query with an empty result. With this update, database query errors propagate through API error handling. As a result, database failures report errors properly while valid queries with no matching records still return empty results.
++
+link:https://redhat.atlassian.net/browse/SRVKP-15845[SRVKP-15845]
+
+//SRVKP-15845
+Profiling endpoint restricted to `127.0.0.1`::
+Before this update, the unauthenticated `pprof` profiling endpoint was accessible through a cluster-reachable API service port. With this update, the profiling server listens only on `127.0.0.1`, and the Service removes the profiling port. As a result, external cluster access to the profiling port stops while access from inside the pod or through port forwarding remains available.
++
+link:https://redhat.atlassian.net/browse/SRVKP-15845[SRVKP-15845]
+
+*Pruner*
+
+//SRVKP-15849
+Least-privilege `ClusterRole` for the Pruner controller and webhook::
+Before this update, `tekton-pruner-controller-cluster-access` granted unused permissions, including `create` on `PipelineRuns` and `TaskRuns`, `namespaces/finalizers`, `mutatingwebhookconfigurations`, cluster-wide `Secrets` read access, and broad `validatingwebhookconfigurations` access. With this update, the controller restricts the `ClusterRole` to required operations, limits `validatingwebhookconfigurations` access to `get` and `update` on `validation.webhook.pruner.tekton.dev`, and configures the webhook to read its TLS `Secret` only from its own installation namespace. As a result, Pruner uses least-privilege permissions; if you bound this `ClusterRole` to custom service accounts, grant them a dedicated role with the permissions they require.
++
+link:https://redhat.atlassian.net/browse/SRVKP-15849[SRVKP-15849]
+
+//SRVKP-15849
+Sanitized error logs and Go 1.26.10 requirement in Pruner::
+Before this update, failed TTL processing could log full `PipelineRun` or `TaskRun` objects as JSON, potentially exposing sensitive values such as parameters. With this update, error logs record only the run's namespace, name, UID, and creation timestamp with the error message, and Pruner requires Go 1.26.10 or later to resolve `CVE-2026-111943`. As a result, TTL error logs omit sensitive run fields and include the `CVE-2026-111943` fix.
++
+link:https://redhat.atlassian.net/browse/SRVKP-15849[SRVKP-15849]
+
+== Deprecated features
+
+*{tekton-results}*
+
+//SRVKP-15845
+Direct log storage in {tekton-results} is deprecated::
+Direct log storage in {tekton-results} is deprecated and the project plans to remove it in a future release. Use a log forwarder and log plugin with an external logging backend instead.
++
+link:https://redhat.atlassian.net/browse/SRVKP-15845[SRVKP-15845]
